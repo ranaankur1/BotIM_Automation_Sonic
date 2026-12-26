@@ -1,0 +1,11 @@
+# Never commit these: they hold keys, login tokens or personal data
+agent-key.txt
+*.log
+*.log.*
+logs/
+# Java build output
+target/
+out/
+.idea/
+*.iml
+*.class
