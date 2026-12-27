@@ -7,9 +7,9 @@ Two tasks in one repo:
 
 | Folder | What is inside |
 |---|---|
-| `cases/` | Every Sonic case, public step and element, exported as text |
+| `cases/` | Every case in the two suites, plus the public steps and elements, exported as text |
 | `screenshots/` | Reports, suites and case screens from Sonic |
-| `scripts/` | The Windows script that starts Sonic |
+| `scripts/` | The Windows scripts that start Sonic |
 | `bubble-sort/` | Task 2: the code and its unit tests |
 
 ## Task 1: BOTIM suites
@@ -40,7 +40,7 @@ The Windows agent (`sonic-agent-windows-x86_64.jar`, with its `plugins` and `con
 
 **2. Database**
 
-I use my own MySQL with an empty database called `sonic`. The server creates the tables when it first starts.
+I use my own MySQL with an empty database called `sonic` (`CREATE DATABASE sonic;`). The server creates the tables when it first starts.
 
 **3. Server**
 
@@ -59,7 +59,7 @@ This makes four jar files. They start in this order: Eureka, Controller, Folder,
 
 **5. Agent**
 
-In the Sonic web page I added an agent in Device Center and copied its key to `C:\sonic\agent-key.txt`. That file is not in this repo. The agent talks to the phone through ADB and UIAutomator2.
+After signing in to the Sonic web page, I added an agent in Device Center and copied its key to `C:\sonic\agent-key.txt`. That file is not in this repo. The agent talks to the phone through ADB and UIAutomator2.
 
 **6. Phone**
 
@@ -67,7 +67,7 @@ I turned on USB debugging on the Moto G24, connected it by USB and accepted the 
 
 **7. Start everything**
 
-Run `scripts/start-all.bat`. It asks for the MySQL password and opens six windows: four for the server, one for the web page and one for the agent. Then open `http://localhost:3002`.
+Copy both files from `scripts/` to `C:\sonic` and run `start-all.bat`. It asks for the MySQL password and opens six windows: four for the server, one for the web page and one for the agent. Then open `http://localhost:3002`.
 
 ### Setup problems and fixes
 
@@ -77,6 +77,14 @@ Run `scripts/start-all.bat`. It asks for the MySQL password and opens six window
 | The web page fails on Node 22 | Used Node 18 |
 | The connection to the npm registry failed, so the web packages were incomplete and the page could not start | `start-web.bat` checks the connection first, retries the download, and stops with a clear message if packages are missing |
 | Changing Wi-Fi changed the laptop's IP address and the agent lost the server | Used `127.0.0.1` everywhere |
+
+### How to run the suites
+
+1. Install BOTIM on the phone and sign in. Save the test contact in the phone's contacts. To use a different contact, change the name in the `Open chat` public step.
+2. Unlock the phone, and close any Sonic tab that has the phone open.
+3. In the Sonic web page, open the project, go to the test suites and press Run on one suite.
+4. Wait for it to finish before starting the other one, because both use the same phone.
+5. Open the run in the results list to see each step, its log and its screenshots.
 
 ### Results
 
@@ -127,17 +135,19 @@ Each case also checks that the sent tick is there.
 
 **Skipped: Sticker (M2).** BOTIM 4.23.1 on this phone has only Emoji and GIF tabs, and the attachment menu has no stickers.
 
-### How the cases are built
+### Design choices
 
 - **Any order:** each case starts by closing and opening BOTIM through a public step (`Open Settings` or `Open chat`). If an earlier case failed and left BOTIM in Arabic, `Open Settings` changes it back to English.
+- **Clean-up:** S2, S3 and S4 change a setting, check it, then change it back and check that too. S10 ends with message notifications on. Sent messages stay in the test chat.
 - **Unique messages:** a script makes a new text for each case and stores it, so a check can't match an old message.
 - **Test files:** scripts create the photo, video and document on the phone before sending them.
 - **Pop-ups:** S10, M6 and M7 remove a permission first, so the pop-up really appears on every run. Location is handled if it appears. The contacts pop-up is covered by the shared `popup_btn` step, but it did not appear in these runs.
 - **Locators:** BOTIM's screens have almost no resource ids, so most locators are short XPaths based on visible text or content description. No long absolute paths are used.
 
-### Known weak points
+### Known issues
 
 - BOTIM does not give the on/off value of its switches, so S2 and S10 read the switch colour. A new theme or colour would break them.
+- The clean-up in S2 and S3 is part of the steps. If one of them fails halfway, the setting stays changed. S3 would then fail on the next run until "Last seen" is set back to Everyone by hand.
 - The sent tick has no name in the element tree, so it is checked by the space it takes next to the time.
 - A few taps in the gallery, camera, map, GIF and forward screens use a position relative to the screen size, because those buttons have no usable locator.
 - `Open Settings` checks for pop-ups while the BOTIM start screen may still be showing, so a late pop-up could be missed.
@@ -145,13 +155,13 @@ Each case also checks that the sent tick is there.
 ### What happens after pressing Run
 
 1. The web page sends the request to the server through the Gateway.
-2. The Controller loads the suite, its cases and steps from MySQL and sends them to the agent over a WebSocket.
+2. The Controller loads the suite from MySQL and sends it to the agent over a WebSocket. The message holds the cases, their steps, the elements each step uses and the project's global parameters.
 3. In the agent, `TransportClient` receives the `suite` message and starts TestNG with one test per case.
 4. `AndroidTests` starts `AndroidTestTaskBootThread`, which starts `AndroidRunStepThread`. That thread goes through the steps one by one.
-5. `StepHandlers` handles conditions such as `if`, then `AndroidStepHandler.runStep` picks the action for the step type.
-6. The action goes to the UIAutomator2 server on the phone, which finds the element and taps it or reads it.
+5. `StepHandlers` handles conditions such as `if`, then `AndroidStepHandler.runStep` reads the step's type, elements and values, and picks the action. Names such as `{{switchState}}` are replaced with their real value here.
+6. The action goes to the UIAutomator2 server on the phone, which finds the element and taps it or reads it. On an iPhone, Sonic uses WebDriverAgent for this. I tested on Android only.
 7. `AndroidStepHandler.switchType` decides what to do with an error: ignore, warn, or stop the case and take a screenshot.
-8. `LogUtil` sends each step result back over the WebSocket. The server saves it and the report shows it.
+8. `LogUtil` sends each step result back over the WebSocket. Screenshots go separately: the agent uploads the picture to the server over HTTP and puts its link in the step log. The server saves the results and the report shows them.
 
 ### A real failure I found and fixed
 
