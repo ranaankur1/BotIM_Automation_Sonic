@@ -10,7 +10,7 @@ Two tasks in one repo:
 | `cases/` | Every Sonic case, public step and element, exported as text |
 | `screenshots/` | Reports, suites and case screens from Sonic |
 | `scripts/` | The Windows script that starts Sonic |
-| `bubble-sort/` | Task 2 |
+| `bubble-sort/` | Task 2: the code and its unit tests |
 
 ## Task 1: BOTIM suites
 
@@ -133,10 +133,54 @@ S1 passed on the next run. The lesson: a green tap only proves that something wa
 | `device not found`, connection refused, phone offline | Device problem: cable, USB or driver |
 | The right action was done and the app shows the wrong result by hand too | App bug |
 
-### Use of AI
-
-I used an AI assistant (Claude) for parts of this task: help with setup, some of the Groovy scripts and steps, and this README. All results come from real runs on my phone.
-
 ## Task 2: Bubble sort
 
-In progress. The Java code, the unit tests and the notes on complexity will be added to `bubble-sort/`.
+A bubble sort in plain Java. It does not call any built-in sort.
+
+| File | What it is |
+|---|---|
+| `bubble-sort/src/Testing/SimpleBubbleSort.java` | The sort and a small demo |
+| `bubble-sort/test/Testing/SimpleBubbleSortTest.java` | 21 unit tests |
+
+### How to run
+
+You only need a JDK, version 8 or newer. Open a terminal in the `bubble-sort` folder:
+
+```
+mkdir out
+javac -d out src/Testing/SimpleBubbleSort.java test/Testing/SimpleBubbleSortTest.java
+java -cp out Testing.SimpleBubbleSort
+java -cp out Testing.SimpleBubbleSortTest
+```
+
+The third command runs the demo. The last one runs the tests and ends with `All 21 unit tests passed.` A failing test stops the run with an error. The tests do not need JUnit or Maven.
+
+### How it works
+
+- **Two versions:** one sorts an `int[]`, the other sorts a `List` of objects by any field, using a `Comparator`. The demo sorts test cases by duration.
+- **Direction:** the `ascending` parameter chooses smallest first or largest first.
+- **Early stop:** if a full pass makes no swaps, the data is sorted and the loop ends.
+- **Stable:** equal items are never swapped, because the check is `>` or `<`, not `>=` or `<=`. Login and Logout both take 5 seconds, so Login stays before Logout in both directions.
+- **Small inputs:** null, empty and one-item inputs return safely with 0 comparisons and 0 swaps.
+- **Counts:** each run prints the number of comparisons and swaps.
+
+### Complexity
+
+| Case | Time | Why |
+|---|---|---|
+| Best | O(n) | Already sorted: one pass, n-1 comparisons, no swaps |
+| Average | O(n²) | Several passes over the unsorted part |
+| Worst | O(n²) | Reverse order: n(n-1)/2 comparisons and the same number of swaps |
+
+Extra memory is O(1), because the sort works in place.
+
+### Limits
+
+- The list must allow changes. `Arrays.asList(...)` works, but `List.of(...)` throws an error.
+- The list version reads items by index, so it is slow on a `LinkedList`.
+- The tests check the counts by reading the printed text, so changing that message would break them.
+
+## Use of AI
+
+- **Task 1:** I used an AI assistant (Claude) for help with setup, some of the Groovy scripts and steps, and this README. All results come from real runs on my phone.
+- **Task 2:** the code is a mix of my own work and AI help.
