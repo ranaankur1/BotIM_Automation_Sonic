@@ -23,16 +23,60 @@ Two tasks in one repo:
 | BOTIM | 4.23.1 |
 | Laptop | Windows, JDK 17, Node 18, MySQL 8.0 |
 
-Sonic runs without Docker:
+Sonic runs without Docker. Everything is in `C:\sonic`.
 
-1. **Database:** my own MySQL with an empty database called `sonic`. The server creates the tables when it first starts.
-2. **Server:** the server release package only had Docker files, so I built the four services from source: Eureka, Controller, Folder and Gateway.
-3. **Web page:** built from source with Node 18. Node 22 fails on this version.
-4. **Agent:** the Windows release package. It talks to the phone through ADB and UIAutomator2.
-5. **Start everything:** run `scripts/start-all.bat`. It asks for the MySQL password and reads the agent key from a local file that is not in this repo.
-6. Open `http://localhost:3002`.
+**1. Download**
 
-The script uses `127.0.0.1` everywhere. Before that, changing Wi-Fi changed the laptop's IP address and the agent lost the server.
+The source code comes from the official SonicCloudOrg repositories, at release tag `v2.7.2`:
+
+```
+cd C:\sonic
+git clone --branch v2.7.2 https://github.com/SonicCloudOrg/sonic-server.git
+git clone --branch v2.7.2 https://github.com/SonicCloudOrg/sonic-client-web.git
+git clone --branch v2.7.2 https://github.com/SonicCloudOrg/sonic-agent.git
+```
+
+The Windows agent (`sonic-agent-windows-x86_64.jar`, with its `plugins` and `config` folders) comes from the [sonic-agent releases page](https://github.com/SonicCloudOrg/sonic-agent/releases). I put it in the `sonic-agent` folder.
+
+**2. Database**
+
+I use my own MySQL with an empty database called `sonic`. The server creates the tables when it first starts.
+
+**3. Server**
+
+I built the server from source with Maven and JDK 17:
+
+```
+cd C:\sonic\sonic-server
+mvn clean package -DskipTests
+```
+
+This makes four jar files. They start in this order: Eureka, Controller, Folder, Gateway.
+
+**4. Web page**
+
+`scripts/start-web.bat` installs the packages with `npm ci` and starts the page from source with Node 18.
+
+**5. Agent**
+
+In the Sonic web page I added an agent in Device Center and copied its key to `C:\sonic\agent-key.txt`. That file is not in this repo. The agent talks to the phone through ADB and UIAutomator2.
+
+**6. Phone**
+
+I turned on USB debugging on the Moto G24, connected it by USB and accepted the laptop on the phone.
+
+**7. Start everything**
+
+Run `scripts/start-all.bat`. It asks for the MySQL password and opens six windows: four for the server, one for the web page and one for the agent. Then open `http://localhost:3002`.
+
+### Setup problems and fixes
+
+| Problem | Fix |
+|---|---|
+| The server release package only had Docker files | Built the four services from source |
+| The web page fails on Node 22 | Used Node 18 |
+| The connection to the npm registry failed, so the web packages were incomplete and the page could not start | `start-web.bat` checks the connection first, retries the download, and stops with a clear message if packages are missing |
+| Changing Wi-Fi changed the laptop's IP address and the agent lost the server | Used `127.0.0.1` everywhere |
 
 ### Results
 
